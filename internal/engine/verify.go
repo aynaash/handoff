@@ -3,8 +3,8 @@ package engine
 import (
 	"encoding/json"
 	"fmt"
-	"handoff/internal/git"
-	"handoff/internal/model"
+	"github.com/aynaash/handoff/internal/git"
+	"github.com/aynaash/handoff/internal/model"
 	"os"
 	"path/filepath"
 	"strings"

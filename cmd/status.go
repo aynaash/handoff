@@ -2,7 +2,7 @@ package cmd
 
 import (
 	"fmt"
-	"handoff/internal/engine"
+	"github.com/aynaash/handoff/internal/engine"
 	"time"
 
 	"github.com/spf13/cobra"

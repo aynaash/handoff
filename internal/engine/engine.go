@@ -4,8 +4,8 @@ package engine
 import (
 	"encoding/json"
 	"fmt"
-	"handoff/internal/git"
-	"handoff/internal/model"
+	"github.com/aynaash/handoff/internal/git"
+	"github.com/aynaash/handoff/internal/model"
 	"os"
 	"path/filepath"
 	"strings"
@@ -277,6 +277,107 @@ func RenderMarkdown(cp *model.Checkpoint) string {
 	b.WriteString("1. Review the modified files and working tree state above.\n")
 	b.WriteString("2. Verify the build/test status by running the project's test or build command.\n")
 	b.WriteString("3. Continue from the latest developer prompt and unfinished work.\n")
+
+	return b.String()
+}
+
+// RenderTakeoverBrief formats a concise, scannable brief designed for a human developer
+// taking over an unfinished AI coding session themselves.
+func RenderTakeoverBrief(cp *model.Checkpoint) string {
+	var b strings.Builder
+
+	b.WriteString("================================================================================\n")
+	b.WriteString(fmt.Sprintf(" DEVELOPER TAKEOVER BRIEF — %s\n", cp.Session.Title))
+	b.WriteString("================================================================================\n")
+	b.WriteString(fmt.Sprintf("Workspace    : %s\n", cp.Session.WorkspacePath))
+	b.WriteString(fmt.Sprintf("Session      : %s (%s, %d steps)\n", cp.Session.ID, cp.SourceAgent, cp.Session.StepCount))
+	if len(cp.Session.ModelsUsed) > 0 {
+		b.WriteString(fmt.Sprintf("Models Used  : %s\n", strings.Join(cp.Session.ModelsUsed, " -> ")))
+	}
+	if cp.RepoState.IsGitRepo {
+		b.WriteString(fmt.Sprintf("Git Branch   : %s (%s)\n", cp.RepoState.Branch, cp.RepoState.HeadSHA))
+	}
+	b.WriteString("--------------------------------------------------------------------------------\n\n")
+
+	// 1. Last prompt & intent
+	if len(cp.RecentPrompts) > 0 {
+		lastPrompt := cp.RecentPrompts[len(cp.RecentPrompts)-1]
+		b.WriteString("1. WHAT YOU LAST ASKED FOR:\n")
+		b.WriteString(fmt.Sprintf("   %q\n\n", firstSentence(lastPrompt, 240)))
+	}
+
+	// 2. Agent's Mental Model (last 5 thought steps)
+	if len(cp.ThoughtProcess) > 0 {
+		b.WriteString("2. AGENT THOUGHT PROCESS (WHY IT DID WHAT IT DID):\n")
+		start := 0
+		if len(cp.ThoughtProcess) > 5 {
+			start = len(cp.ThoughtProcess) - 5
+		}
+		for _, ts := range cp.ThoughtProcess[start:] {
+			modelTag := ""
+			if ts.Model != "" {
+				modelTag = fmt.Sprintf(" [%s]", ts.Model)
+			}
+			b.WriteString(fmt.Sprintf("   * [Step %d%s] %s\n", ts.StepIndex, modelTag, firstSentence(ts.Thinking, 220)))
+			if len(ts.Actions) > 0 {
+				b.WriteString(fmt.Sprintf("     -> Actions: %s\n", strings.Join(ts.Actions, ", ")))
+			}
+		}
+		b.WriteString("\n")
+	}
+
+	// 3. Files you need to look at
+	b.WriteString(fmt.Sprintf("3. FILES MODIFIED BY AGENT (%d):\n", len(cp.AgentModifiedFiles)))
+	for _, f := range cp.AgentModifiedFiles {
+		rel, err := filepath.Rel(cp.Session.WorkspacePath, f)
+		if err != nil {
+			rel = f
+		}
+		b.WriteString(fmt.Sprintf("   - %s\n", rel))
+	}
+	if len(cp.AgentModifiedFiles) == 0 {
+		b.WriteString("   (No files written directly via agent file tools)\n")
+	}
+	b.WriteString("\n")
+
+	// 4. Uncommitted / Dirty working tree files
+	if len(cp.RepoState.ChangedFiles) > 0 {
+		b.WriteString("4. UNCOMMITTED GIT CHANGES RIGHT NOW:\n")
+		for _, fc := range cp.RepoState.ChangedFiles {
+			b.WriteString(fmt.Sprintf("   [%s] %s\n", fc.Status, fc.Path))
+		}
+		b.WriteString("\n")
+	}
+
+	// 5. Broken commands / errors to fix first
+	if len(cp.Failures) > 0 {
+		lastFail := cp.Failures[len(cp.Failures)-1]
+		b.WriteString("5. ATTENTION — LAST COMMAND FAILURE TO FIX:\n")
+		b.WriteString(fmt.Sprintf("   Command (Step %d, Exit %d): %s\n", lastFail.StepIndex, lastFail.ExitCode, lastFail.Command))
+		if lastFail.OutputSnippet != "" {
+			b.WriteString("   Output:\n")
+			for _, line := range strings.Split(strings.TrimSpace(lastFail.OutputSnippet), "\n") {
+				b.WriteString("     | " + line + "\n")
+			}
+		}
+		b.WriteString("\n")
+	} else {
+		b.WriteString("5. BUILD / COMMAND STATUS:\n")
+		b.WriteString("   All recorded commands exited with 0.\n\n")
+	}
+
+	// 6. Where the agent stopped
+	if cp.LastAgentResponse != "" {
+		b.WriteString("6. WHERE THE AGENT STOPPED (FINAL SUMMARY):\n")
+		snippet := cp.LastAgentResponse
+		if len(snippet) > 600 {
+			snippet = snippet[:600] + "..."
+		}
+		for _, line := range strings.Split(strings.TrimSpace(snippet), "\n") {
+			b.WriteString("   " + line + "\n")
+		}
+		b.WriteString("\n")
+	}
 
 	return b.String()
 }

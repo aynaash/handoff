@@ -2,8 +2,8 @@ package cmd
 
 import (
 	"fmt"
-	"handoff/internal/adapter"
-	"handoff/internal/engine"
+	"github.com/aynaash/handoff/internal/adapter"
+	"github.com/aynaash/handoff/internal/engine"
 	"strings"
 
 	"github.com/spf13/cobra"

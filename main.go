@@ -1,6 +1,6 @@
 package main
 
-import "handoff/cmd"
+import "github.com/aynaash/handoff/cmd"
 
 func main() {
 	cmd.Execute()

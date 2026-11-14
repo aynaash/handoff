@@ -1,4 +1,4 @@
-module handoff
+module github.com/aynaash/handoff
 
 go 1.27.3
 

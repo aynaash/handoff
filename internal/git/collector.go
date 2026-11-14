@@ -2,7 +2,7 @@
 package git
 
 import (
-	"handoff/internal/model"
+	"github.com/aynaash/handoff/internal/model"
 	"os/exec"
 	"path/filepath"
 	"strings"

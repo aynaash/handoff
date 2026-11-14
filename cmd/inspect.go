@@ -2,8 +2,8 @@ package cmd
 
 import (
 	"fmt"
-	"handoff/internal/engine"
-	"handoff/internal/model"
+	"github.com/aynaash/handoff/internal/engine"
+	"github.com/aynaash/handoff/internal/model"
 	"strings"
 	"time"
 

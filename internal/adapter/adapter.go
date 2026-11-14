@@ -3,7 +3,7 @@ package adapter
 
 import (
 	"fmt"
-	"handoff/internal/model"
+	"github.com/aynaash/handoff/internal/model"
 )
 
 // ResumeOptions configures how a target agent resumes from a checkpoint.

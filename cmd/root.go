@@ -3,9 +3,9 @@ package cmd
 
 import (
 	"fmt"
-	"handoff/internal/adapter"
-	"handoff/internal/adapter/antigravity"
-	"handoff/internal/adapter/claude"
+	"github.com/aynaash/handoff/internal/adapter"
+	"github.com/aynaash/handoff/internal/adapter/antigravity"
+	"github.com/aynaash/handoff/internal/adapter/claude"
 	"os"
 	"path/filepath"
 
