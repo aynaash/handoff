@@ -281,100 +281,76 @@ func RenderMarkdown(cp *model.Checkpoint) string {
 	return b.String()
 }
 
-// RenderTakeoverBrief formats a concise, scannable brief designed for a human developer
-// taking over an unfinished AI coding session themselves.
-func RenderTakeoverBrief(cp *model.Checkpoint) string {
+// RenderTakeoverBrief formats a concise, scannable brief (~20 lines) for a human developer
+// taking over an unfinished AI coding session without dumping a wall of text.
+func RenderTakeoverBrief(cp *model.Checkpoint, siblingSessions []model.SessionMeta) string {
 	var b strings.Builder
 
-	b.WriteString("================================================================================\n")
-	b.WriteString(fmt.Sprintf(" DEVELOPER TAKEOVER BRIEF — %s\n", cp.Session.Title))
-	b.WriteString("================================================================================\n")
-	b.WriteString(fmt.Sprintf("Workspace    : %s\n", cp.Session.WorkspacePath))
-	b.WriteString(fmt.Sprintf("Session      : %s (%s, %d steps)\n", cp.Session.ID, cp.SourceAgent, cp.Session.StepCount))
-	if len(cp.Session.ModelsUsed) > 0 {
-		b.WriteString(fmt.Sprintf("Models Used  : %s\n", strings.Join(cp.Session.ModelsUsed, " -> ")))
-	}
+	b.WriteString(fmt.Sprintf("Takeover : %s (%s)\n", cp.Session.Title, cp.Session.ID[:min(8, len(cp.Session.ID))]))
+	b.WriteString(fmt.Sprintf("Folder   : %s", cp.Session.WorkspacePath))
 	if cp.RepoState.IsGitRepo {
-		b.WriteString(fmt.Sprintf("Git Branch   : %s (%s)\n", cp.RepoState.Branch, cp.RepoState.HeadSHA))
+		b.WriteString(fmt.Sprintf("  [git: %s @ %s]", cp.RepoState.Branch, cp.RepoState.HeadSHA))
 	}
-	b.WriteString("--------------------------------------------------------------------------------\n\n")
+	b.WriteString("\n")
+	if len(cp.Session.ModelsUsed) > 0 {
+		b.WriteString(fmt.Sprintf("Models   : %s\n", strings.Join(cp.Session.ModelsUsed, " -> ")))
+	}
 
-	// 1. Last prompt & intent
+	if len(siblingSessions) > 1 {
+		b.WriteString(fmt.Sprintf("Sessions : %d sessions in this workspace (selected latest):\n", len(siblingSessions)))
+		maxS := min(4, len(siblingSessions))
+		for _, s := range siblingSessions[:maxS] {
+			marker := " "
+			if s.ID == cp.Session.ID {
+				marker = "*"
+			}
+			b.WriteString(fmt.Sprintf("  %s [%s] %s (%d steps)\n", marker, s.ID[:min(8, len(s.ID))], firstSentence(s.Title, 52), s.StepCount))
+		}
+	}
+	b.WriteString(strings.Repeat("─", 72) + "\n")
+
 	if len(cp.RecentPrompts) > 0 {
 		lastPrompt := cp.RecentPrompts[len(cp.RecentPrompts)-1]
-		b.WriteString("1. WHAT YOU LAST ASKED FOR:\n")
-		b.WriteString(fmt.Sprintf("   %q\n\n", firstSentence(lastPrompt, 240)))
+		b.WriteString(fmt.Sprintf("Intent   : %q\n\n", firstSentence(lastPrompt, 120)))
 	}
 
-	// 2. Agent's Mental Model (last 5 thought steps)
 	if len(cp.ThoughtProcess) > 0 {
-		b.WriteString("2. AGENT THOUGHT PROCESS (WHY IT DID WHAT IT DID):\n")
+		b.WriteString("Recent Thought Process:\n")
 		start := 0
-		if len(cp.ThoughtProcess) > 5 {
-			start = len(cp.ThoughtProcess) - 5
+		if len(cp.ThoughtProcess) > 3 {
+			start = len(cp.ThoughtProcess) - 3
 		}
 		for _, ts := range cp.ThoughtProcess[start:] {
-			modelTag := ""
-			if ts.Model != "" {
-				modelTag = fmt.Sprintf(" [%s]", ts.Model)
-			}
-			b.WriteString(fmt.Sprintf("   * [Step %d%s] %s\n", ts.StepIndex, modelTag, firstSentence(ts.Thinking, 220)))
-			if len(ts.Actions) > 0 {
-				b.WriteString(fmt.Sprintf("     -> Actions: %s\n", strings.Join(ts.Actions, ", ")))
-			}
+			b.WriteString(fmt.Sprintf("  • [Step %d] %s\n", ts.StepIndex, firstSentence(ts.Thinking, 105)))
 		}
 		b.WriteString("\n")
 	}
 
-	// 3. Files you need to look at
-	b.WriteString(fmt.Sprintf("3. FILES MODIFIED BY AGENT (%d):\n", len(cp.AgentModifiedFiles)))
-	for _, f := range cp.AgentModifiedFiles {
+	b.WriteString(fmt.Sprintf("Files Touched (%d):\n", len(cp.AgentModifiedFiles)))
+	maxF := min(5, len(cp.AgentModifiedFiles))
+	for _, f := range cp.AgentModifiedFiles[:maxF] {
 		rel, err := filepath.Rel(cp.Session.WorkspacePath, f)
 		if err != nil {
 			rel = f
 		}
-		b.WriteString(fmt.Sprintf("   - %s\n", rel))
+		b.WriteString(fmt.Sprintf("  - %s\n", rel))
 	}
-	if len(cp.AgentModifiedFiles) == 0 {
-		b.WriteString("   (No files written directly via agent file tools)\n")
+	if len(cp.AgentModifiedFiles) > maxF {
+		b.WriteString(fmt.Sprintf("  ... +%d more files (view all in `handoff ui`)\n", len(cp.AgentModifiedFiles)-maxF))
 	}
 	b.WriteString("\n")
 
-	// 4. Uncommitted / Dirty working tree files
-	if len(cp.RepoState.ChangedFiles) > 0 {
-		b.WriteString("4. UNCOMMITTED GIT CHANGES RIGHT NOW:\n")
-		for _, fc := range cp.RepoState.ChangedFiles {
-			b.WriteString(fmt.Sprintf("   [%s] %s\n", fc.Status, fc.Path))
-		}
-		b.WriteString("\n")
-	}
-
-	// 5. Broken commands / errors to fix first
 	if len(cp.Failures) > 0 {
 		lastFail := cp.Failures[len(cp.Failures)-1]
-		b.WriteString("5. ATTENTION — LAST COMMAND FAILURE TO FIX:\n")
-		b.WriteString(fmt.Sprintf("   Command (Step %d, Exit %d): %s\n", lastFail.StepIndex, lastFail.ExitCode, lastFail.Command))
+		b.WriteString(fmt.Sprintf("Last Error (Step %d, Exit %d):\n  $ %s\n", lastFail.StepIndex, lastFail.ExitCode, firstSentence(lastFail.Command, 95)))
 		if lastFail.OutputSnippet != "" {
-			b.WriteString("   Output:\n")
-			for _, line := range strings.Split(strings.TrimSpace(lastFail.OutputSnippet), "\n") {
-				b.WriteString("     | " + line + "\n")
+			lines := strings.Split(strings.TrimSpace(lastFail.OutputSnippet), "\n")
+			if len(lines) > 2 {
+				lines = lines[:2]
 			}
-		}
-		b.WriteString("\n")
-	} else {
-		b.WriteString("5. BUILD / COMMAND STATUS:\n")
-		b.WriteString("   All recorded commands exited with 0.\n\n")
-	}
-
-	// 6. Where the agent stopped
-	if cp.LastAgentResponse != "" {
-		b.WriteString("6. WHERE THE AGENT STOPPED (FINAL SUMMARY):\n")
-		snippet := cp.LastAgentResponse
-		if len(snippet) > 600 {
-			snippet = snippet[:600] + "..."
-		}
-		for _, line := range strings.Split(strings.TrimSpace(snippet), "\n") {
-			b.WriteString("   " + line + "\n")
+			for _, l := range lines {
+				b.WriteString("  | " + firstSentence(l, 95) + "\n")
+			}
 		}
 		b.WriteString("\n")
 	}
