@@ -2,7 +2,9 @@
 
 > **Your coding agent should be replaceable. Your engineering context shouldn't be.**
 
-**Handoff** is a provider-independent CLI and continuity layer for AI-assisted software engineering. It lets you transfer an unfinished coding session from an AI coding agent (**Antigravity IDE**, **Claude Code**, **Kiro**) to **another coding agent** OR **directly to yourself (human developer takeover)** without losing the thought process, file diffs, or verification history.
+**Handoff** is a provider-independent CLI, local web dashboard (`:4044`), and continuity layer for AI-assisted software engineering. It lets you transfer an unfinished coding session from an AI coding agent (**Antigravity IDE**, **Claude Code**, **Kiro**) to **another coding agent** OR **directly to yourself (human developer takeover)** without losing the thought process, file diffs, or verification history.
+
+![Handoff UI (:4044) — Proof of Concept](./docs/assets/handoff-ui-poc.jpg)
 
 ---
 
@@ -74,12 +76,26 @@ cd handoff
 
 ---
 
-### 2. Human Developer Takeover (`handoff takeover`)
+### 2. Local Web Dashboard on Port `4044` (`handoff ui`)
 
-When you want to step in and take over an unfinished AI session yourself:
+Browse multiple concurrent sessions in the same working directory (or across all your projects), inspect the agent's thought process, expand file diffs, and copy takeover commands with one click:
 
 ```bash
-# View a concise takeover brief for the current project
+# Launch the interactive web UI at http://localhost:4044
+handoff ui
+
+# Or jump directly to the UI for your latest Claude session
+handoff takeover --claude --ui
+```
+
+---
+
+### 3. Human Developer Takeover (`handoff takeover`)
+
+When you want to step in and take over an unfinished AI session yourself from the terminal:
+
+```bash
+# View a concise takeover brief (~20 lines) for the current project
 handoff takeover
 
 # View the takeover brief for your most recent Claude session across any project
@@ -91,7 +107,7 @@ handoff takeover --claude --open
 
 ---
 
-### 3. Agent-to-Agent Handoff (`checkpoint` & `resume`)
+### 4. Agent-to-Agent Handoff (`checkpoint` & `resume`)
 
 ```bash
 # List recent coding sessions across all projects on your machine
@@ -115,7 +131,8 @@ handoff resume --agent claude --dry-run
 
 ```text
 handoff/
-├── cmd/                        # CLI commands (takeover, sessions, inspect, status, checkpoint, show, resume, skill)
+├── cmd/                        # CLI commands (ui, takeover, sessions, inspect, status, checkpoint, show, resume, skill)
+├── docs/assets/                # Proof-of-concept UI screenshots
 ├── skills/
 │   └── handoff/
 │       └── SKILL.md            # Publishable agent skill for Antigravity, Claude Code, and skills.sh
@@ -125,7 +142,8 @@ handoff/
     │   ├── antigravity/        # Google Antigravity IDE adapter
     │   └── claude/             # Anthropic Claude Code adapter
     ├── git/                    # Workspace & Git diff evidence collector
-    └── engine/                 # Checkpoint synthesis, Takeover Brief renderer & repo verifier
+    ├── engine/                 # Checkpoint synthesis, Takeover Brief renderer & repo verifier
+    └── webui/                  # Port 4044 local web dashboard & JSON API
 ```
 
 ## License
