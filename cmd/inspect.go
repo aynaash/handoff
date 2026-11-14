@@ -2,17 +2,21 @@ package cmd
 
 import (
 	"fmt"
+	"strings"
+
 	"github.com/aynaash/handoff/internal/engine"
 	"github.com/aynaash/handoff/internal/model"
-	"strings"
-	"time"
-
 	"github.com/spf13/cobra"
 )
 
 var (
-	flagFilterClaude  bool
-	flagInspectSessID string
+	flagFilterClaude    bool
+	flagInspectSessID   string
+	flagInspectMarkdown bool
+	flagInspectDiff     bool
+	flagInspectThoughts int
+	flagInspectFiles    int
+	flagSessionsLimit   int
 )
 
 var sessionsCmd = &cobra.Command{
@@ -29,25 +33,20 @@ var sessionsCmd = &cobra.Command{
 			return err
 		}
 
-		count := 0
+		var filtered []model.SessionMeta
 		for _, s := range sessions {
 			if flagFilterClaude && !usedClaude(s.ModelsUsed) && s.Provider != "claude" {
 				continue
 			}
-			models := "default"
-			if len(s.ModelsUsed) > 0 {
-				models = strings.Join(s.ModelsUsed, ", ")
-			}
-			fmt.Printf("- [%s] %s | %s\n", s.UpdatedAt.Format("2006-01-02 15:04"), s.ID[:min(8, len(s.ID))], s.Title)
-			fmt.Printf("  Workspace: %s | Steps: %d | Models: %s\n", s.WorkspacePath, s.StepCount, models)
-			count++
-			if count >= 15 {
-				break
-			}
+			filtered = append(filtered, s)
 		}
-		if count == 0 {
+
+		if len(filtered) == 0 {
 			fmt.Println("No matching sessions found.")
+			return nil
 		}
+
+		fmt.Print(engine.RenderSessionsTUI(filtered, flagSessionsLimit))
 		return nil
 	},
 }
@@ -95,14 +94,32 @@ var inspectCmd = &cobra.Command{
 			return fmt.Errorf("no matching session found")
 		}
 
+		var siblings []model.SessionMeta
+		for _, s := range sessions {
+			if s.WorkspacePath != "" && s.WorkspacePath == target.WorkspacePath {
+				siblings = append(siblings, s)
+			}
+		}
+
 		events, artifacts, err := adp.CollectEvents(*target)
 		if err != nil {
 			return err
 		}
 
 		cp := engine.BuildCheckpoint(*target, events, artifacts)
-		fmt.Print(engine.RenderMarkdown(cp))
-		fmt.Println("\n" + strings.TrimSpace(engine.VerifyRepository(cp)))
+		if flagInspectMarkdown {
+			fmt.Print(engine.RenderMarkdown(cp))
+			fmt.Println("\n" + strings.TrimSpace(engine.VerifyRepository(cp)))
+			return nil
+		}
+
+		opts := engine.InspectOptions{
+			ShowFullDiffs: flagInspectDiff,
+			MaxThoughts:   flagInspectThoughts,
+			MaxFiles:      flagInspectFiles,
+			MaxCommands:   8,
+		}
+		fmt.Print(engine.RenderInspectTUI(cp, siblings, opts))
 		return nil
 	},
 }
@@ -117,10 +134,16 @@ func usedClaude(models []string) bool {
 }
 
 func init() {
-	_ = time.RFC3339
 	sessionsCmd.Flags().BoolVar(&flagFilterClaude, "claude", false, "Filter to sessions that used Claude models")
+	sessionsCmd.Flags().IntVarP(&flagSessionsLimit, "limit", "n", 15, "Maximum number of sessions to display")
+
 	inspectCmd.Flags().BoolVar(&flagFilterClaude, "claude", false, "Inspect the most recent session that used Claude")
 	inspectCmd.Flags().StringVarP(&flagInspectSessID, "session", "s", "", "Session ID (or prefix) to inspect")
+	inspectCmd.Flags().BoolVarP(&flagInspectMarkdown, "markdown", "m", false, "Output raw Markdown instead of structured TUI")
+	inspectCmd.Flags().BoolVar(&flagInspectDiff, "diff", false, "Show full unified git diffs inline")
+	inspectCmd.Flags().IntVar(&flagInspectThoughts, "thoughts", 8, "Number of recent thought steps to show")
+	inspectCmd.Flags().IntVar(&flagInspectFiles, "files", 12, "Number of agent-modified files to show")
+
 	rootCmd.AddCommand(sessionsCmd)
 	rootCmd.AddCommand(inspectCmd)
 }

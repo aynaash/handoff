@@ -17,5 +17,8 @@ go.work
 # Local handoff state & checkpoints
 .handoff/
 
+# Private roadmap & enterprise design specs
+ENTERPRISE_TRACING_SPEC.md
+
 # macOS
 .DS_Store
