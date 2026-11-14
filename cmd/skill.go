@@ -58,45 +58,54 @@ var skillInstallCmd = &cobra.Command{
 	Use:   "install",
 	Short: "Install the handoff skill globally for Antigravity IDE (~/.gemini/config/skills) and Claude Code (~/.claude/commands)",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return err
-		}
-
-		content := strings.Join(embeddedSkillLines, "\n")
-
-		// 1. Install Antigravity Global Skill (~/.gemini/config/skills/handoff/SKILL.md)
-		agySkillDir := filepath.Join(home, ".gemini", "config", "skills", "handoff")
-		if err := os.MkdirAll(agySkillDir, 0o755); err != nil {
-			return fmt.Errorf("create antigravity skill dir: %w", err)
-		}
-		agySkillFile := filepath.Join(agySkillDir, "SKILL.md")
-		if err := os.WriteFile(agySkillFile, []byte(content), 0o644); err != nil {
-			return fmt.Errorf("write %s: %w", agySkillFile, err)
-		}
-		fmt.Printf("Installed Antigravity global skill : %s\n", agySkillFile)
-
-		// 2. Install Claude Code slash command (~/.claude/commands/handoff.md)
-		claudeCmdDirs := []string{
-			filepath.Join(home, ".claude", "commands"),
-		}
-		nvimClaudeDir := filepath.Join(home, ".config", "nvim", ".claude", "commands")
-		if _, err := os.Stat(filepath.Dir(nvimClaudeDir)); err == nil {
-			claudeCmdDirs = append(claudeCmdDirs, nvimClaudeDir)
-		}
-
-		for _, dir := range claudeCmdDirs {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				continue
-			}
-			cmdFile := filepath.Join(dir, "handoff.md")
-			if err := os.WriteFile(cmdFile, []byte(content), 0o644); err == nil {
-				fmt.Printf("Installed Claude Code command      : %s\n", cmdFile)
-			}
-		}
-
-		return nil
+		return installSkills(true)
 	},
+}
+
+func installSkills(verbose bool) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+
+	content := strings.Join(embeddedSkillLines, "\n")
+
+	// 1. Install Antigravity Global Skill (~/.gemini/config/skills/handoff/SKILL.md)
+	agySkillDir := filepath.Join(home, ".gemini", "config", "skills", "handoff")
+	if err := os.MkdirAll(agySkillDir, 0o755); err != nil {
+		return fmt.Errorf("create antigravity skill dir: %w", err)
+	}
+	agySkillFile := filepath.Join(agySkillDir, "SKILL.md")
+	if err := os.WriteFile(agySkillFile, []byte(content), 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", agySkillFile, err)
+	}
+	if verbose {
+		fmt.Printf("Installed Antigravity global skill : %s\n", agySkillFile)
+	}
+
+	// 2. Install Claude Code slash command (~/.claude/commands/handoff.md)
+	claudeCmdDirs := []string{
+		filepath.Join(home, ".claude", "commands"),
+	}
+	nvimClaudeDir := filepath.Join(home, ".config", "nvim", ".claude", "commands")
+	if _, err := os.Stat(filepath.Dir(nvimClaudeDir)); err == nil {
+		claudeCmdDirs = append(claudeCmdDirs, nvimClaudeDir)
+	}
+
+	for _, dir := range claudeCmdDirs {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			continue
+		}
+		cmdFile := filepath.Join(dir, "handoff.md")
+		if err := os.WriteFile(cmdFile, []byte(content), 0o644); err == nil && verbose {
+			fmt.Printf("Installed Claude Code command      : %s\n", cmdFile)
+		}
+	}
+
+	if !verbose {
+		fmt.Println("✓ Refreshed global agent skills (Antigravity & Claude Code)")
+	}
+	return nil
 }
 
 func init() {

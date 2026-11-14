@@ -54,7 +54,8 @@ INSTALLED=0
 # 3. If running inside a local checkout of the repo with Go available, build from local source
 if [ -f "./go.mod" ] && [ -f "./main.go" ] && command -v go >/dev/null 2>&1; then
   echo "==> Building handoff from local source (rootless)..."
-  go build -trimpath -ldflags="-s -w" -o "$TMP_DIR/handoff" .
+  VERSION="$(git describe --tags --always 2>/dev/null || echo "v0.4.0")"
+  go build -trimpath -ldflags="-s -w -X github.com/aynaash/handoff/cmd.Version=${VERSION}" -o "$TMP_DIR/handoff" .
   INSTALLED=1
 fi
 

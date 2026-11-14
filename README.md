@@ -74,6 +74,21 @@ cd handoff
 ./install.sh
 ```
 
+### Self-Update & Versioning
+
+Once installed, users never need to re-download manually or re-run curl scripts:
+
+```bash
+# Check and upgrade binary to the latest GitHub release + refresh agent skills
+handoff update
+
+# Check if a new version is available without installing
+handoff update --check
+
+# Check installed version
+handoff version
+```
+
 ---
 
 ### 2. Local Web Dashboard on Port `4044` (`handoff ui`)
