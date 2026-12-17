@@ -54,3 +54,15 @@ func Execute() {
 		os.Exit(1)
 	}
 }
+
+// fromWorkspace makes a path typed by the user absolute, relative to --dir.
+func fromWorkspace(p string) (string, error) {
+	if filepath.IsAbs(p) {
+		return p, nil
+	}
+	ws, err := resolveWorkspace()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(ws, p), nil
+}
