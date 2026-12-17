@@ -89,3 +89,10 @@ func TestClaudeDiscoverCollectAndResume(t *testing.T) {
 		t.Fatalf("claude-resume.md missing expected evidence:\n%s", string(data))
 	}
 }
+
+func TestEncodeWorkspaceSlugReplacesAllPunctuation(t *testing.T) {
+	got := EncodeWorkspaceSlug("/Users/me/my_work/example.com")
+	if want := "-Users-me-my-work-example-com"; got != want {
+		t.Fatalf("slug = %q, want %q", got, want)
+	}
+}

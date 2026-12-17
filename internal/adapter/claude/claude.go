@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -54,11 +55,13 @@ func (a *Adapter) Name() string {
 	return "claude"
 }
 
-// EncodeWorkspaceSlug converts an absolute path like /Users/hersi/Developer/handoff
-// into Claude Code's project directory slug (-Users-hersi-Developer-handoff).
+var nonAlphanumeric = regexp.MustCompile(`[^a-zA-Z0-9]`)
+
+// EncodeWorkspaceSlug converts an absolute path like /Users/hersi/Developer/my.app
+// into Claude Code's project directory slug (-Users-hersi-Developer-my-app).
+// Claude Code replaces every non-alphanumeric character, not only separators.
 func EncodeWorkspaceSlug(absWorkspace string) string {
-	cleaned := filepath.Clean(absWorkspace)
-	return strings.ReplaceAll(cleaned, string(filepath.Separator), "-")
+	return nonAlphanumeric.ReplaceAllString(filepath.Clean(absWorkspace), "-")
 }
 
 // DiscoverSessions locates Claude Code JSONL transcripts for the workspace.
