@@ -135,18 +135,24 @@ func TestAddRejectsBadInputWithoutWriting(t *testing.T) {
 }
 
 func TestSecretsNeverReachDisk(t *testing.T) {
-	s := newStore(t)
-	d := draft()
-	token := "ntn_" + strings.Repeat("a1", 20)
-	d.Title = "Token " + token
-	d.Body = "uses " + token
-	r := add(t, s, d, "s1")
-	data, err := os.ReadFile(s.file(r.Entry.ID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(data), token) || strings.Contains(r.Entry.ID, "a1a1") || len(r.Redacted) != 1 {
-		t.Fatalf("secret leaked (redacted %v):\n%s", r.Redacted, data)
+	for _, token := range []string{
+		"ntn_" + strings.Repeat("a1", 20),
+		"sk_live_" + strings.Repeat("a1", 12),
+		"rk_test_" + strings.Repeat("a1", 12),
+		"whsec_" + strings.Repeat("a1", 16),
+	} {
+		s := newStore(t)
+		d := draft()
+		d.Title = "Token " + token
+		d.Body = "uses " + token
+		r := add(t, s, d, "s1")
+		data, err := os.ReadFile(s.file(r.Entry.ID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), token) || strings.Contains(r.Entry.ID, "a1a1") || len(r.Redacted) != 1 {
+			t.Fatalf("%s leaked (redacted %v):\n%s", token[:6], r.Redacted, data)
+		}
 	}
 }
 

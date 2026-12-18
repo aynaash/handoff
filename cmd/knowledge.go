@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -30,7 +31,7 @@ var knowledgeContextCmd = &cobra.Command{
 			return err
 		}
 		if len(args) == 0 {
-			printOverview(s, entries)
+			printOverview(os.Stdout, s, entries)
 			return nil
 		}
 		for i, p := range args {
@@ -45,7 +46,7 @@ var knowledgeContextCmd = &cobra.Command{
 			fmt.Println("No knowledge recorded for these paths.")
 		}
 		for _, e := range entries {
-			printEntry(s, e)
+			printEntry(os.Stdout, s, e)
 		}
 		return nil
 	},
@@ -69,7 +70,7 @@ var knowledgeListCmd = &cobra.Command{
 			}
 			entries = kept
 		}
-		printIndex(s, entries)
+		printIndex(os.Stdout, s, entries)
 		return nil
 	},
 }
@@ -87,7 +88,7 @@ var knowledgeShowCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		printEntry(s, e)
+		printEntry(os.Stdout, s, e)
 		return nil
 	},
 }
@@ -192,7 +193,7 @@ func loadKnowledge() (*knowledge.Store, []*knowledge.Entry, error) {
 }
 
 // printOverview is what an agent reads first: where the project stands, then what is known.
-func printOverview(s *knowledge.Store, entries []*knowledge.Entry) {
+func printOverview(w io.Writer, s *knowledge.Store, entries []*knowledge.Entry) {
 	groups := map[string][]*knowledge.Entry{}
 	for _, e := range entries {
 		key := "known"
@@ -212,20 +213,20 @@ func printOverview(s *knowledge.Store, entries []*knowledge.Entry) {
 			continue
 		}
 		if printed {
-			fmt.Println()
+			fmt.Fprintln(w)
 		}
 		printed = true
-		fmt.Printf("# %s\n\n", g.title)
-		printIndex(s, groups[g.key])
+		fmt.Fprintf(w, "# %s\n\n", g.title)
+		printIndex(w, s, groups[g.key])
 	}
 	if !printed {
-		fmt.Println("No entries.")
+		fmt.Fprintln(w, "No entries.")
 	}
 }
 
-func printIndex(s *knowledge.Store, entries []*knowledge.Entry) {
+func printIndex(w io.Writer, s *knowledge.Store, entries []*knowledge.Entry) {
 	if len(entries) == 0 {
-		fmt.Println("No entries.")
+		fmt.Fprintln(w, "No entries.")
 		return
 	}
 	for _, e := range entries {
@@ -233,31 +234,31 @@ func printIndex(s *knowledge.Store, entries []*knowledge.Entry) {
 		if len(s.Stale(e)) > 0 {
 			mark = " (files changed, check before relying on it)"
 		}
-		fmt.Printf("- %s [%s] %s%s\n", e.ID, e.Kind, e.Summary, mark)
+		fmt.Fprintf(w, "- %s [%s] %s%s\n", e.ID, e.Kind, e.Summary, mark)
 	}
 }
 
-func printEntry(s *knowledge.Store, e *knowledge.Entry) {
+func printEntry(w io.Writer, s *knowledge.Store, e *knowledge.Entry) {
 	kind := e.Kind
 	if e.Status != "" {
 		kind += " (" + e.Status + ")"
 	}
-	fmt.Printf("## %s\n\n%s · %s\n", e.Title, kind, e.ID)
+	fmt.Fprintf(w, "## %s\n\n%s · %s\n", e.Title, kind, e.ID)
 	if len(e.Anchors) > 0 {
 		paths := make([]string, len(e.Anchors))
 		for i, a := range e.Anchors {
 			paths[i] = a.Path
 		}
-		fmt.Printf("Files: %s\n", strings.Join(paths, ", "))
+		fmt.Fprintf(w, "Files: %s\n", strings.Join(paths, ", "))
 	}
 	if stale := s.Stale(e); len(stale) > 0 {
-		fmt.Printf("Changed since this was confirmed, check before relying on it: %s\n", strings.Join(stale, ", "))
+		fmt.Fprintf(w, "Changed since this was confirmed, check before relying on it: %s\n", strings.Join(stale, ", "))
 	}
-	fmt.Printf("\n%s\n", e.Summary)
+	fmt.Fprintf(w, "\n%s\n", e.Summary)
 	if e.Body != "" {
-		fmt.Printf("\n%s\n", e.Body)
+		fmt.Fprintf(w, "\n%s\n", e.Body)
 	}
-	fmt.Println()
+	fmt.Fprintln(w)
 }
 
 func knowledgeAddHelp() string {

@@ -10,6 +10,7 @@ var secretPatterns = []struct {
 }{
 	{"PRIVATE_KEY", regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|\z)`)},
 	{"API_KEY", regexp.MustCompile(`\bsk-[a-zA-Z0-9_-]{20,}`)},
+	{"STRIPE_KEY", regexp.MustCompile(`\b(?:sk|rk|whsec)_(?:live|test)?_?[a-zA-Z0-9]{20,}`)},
 	{"NOTION_TOKEN", regexp.MustCompile(`\b(?:secret_|ntn_)[a-zA-Z0-9]{20,}`)},
 	{"GITHUB_TOKEN", regexp.MustCompile(`\b(?:gh[pousr]_[a-zA-Z0-9]{20,}|github_pat_[a-zA-Z0-9_]{20,})`)},
 	{"SLACK_TOKEN", regexp.MustCompile(`\bxox[abprs]-[a-zA-Z0-9-]{10,}`)},
