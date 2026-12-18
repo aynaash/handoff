@@ -42,7 +42,7 @@ curl -fsSL https://raw.githubusercontent.com/aynaash/handoff/main/install.sh | s
 
 ## Option 2: Install via `go install`
 
-If you have Go installed (`>= 1.22`):
+If you have Go installed (`>= 1.25`):
 
 ```bash
 GOBIN="$HOME/.local/bin" go install github.com/aynaash/handoff@latest

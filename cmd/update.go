@@ -17,7 +17,7 @@ import (
 )
 
 // Version is set at build time via -ldflags="-X github.com/aynaash/handoff/cmd.Version=vX.Y.Z".
-var Version = "v0.4.0"
+var Version = "v0.5.0"
 
 const githubRepo = "aynaash/handoff"
 

@@ -142,11 +142,34 @@ handoff resume --agent claude --dry-run
 
 ---
 
+### 5. Notes next to the code (`knowledge` & `mcp`)
+
+Handoff can keep what agents and people learn about a codebase as markdown files in `.knowledge/`, committed with the code. A note can name the files it explains. When one of them changes, the note is flagged until someone confirms it is still true.
+
+```bash
+# What to know before working: goals, then every note in one line
+handoff knowledge context
+
+# The notes on a file, in full
+handoff knowledge context billing/charge.ts
+
+# Notes whose files changed since they were confirmed
+handoff knowledge list --stale
+handoff knowledge confirm <id>
+
+# Let coding agents read and write the notes over MCP (Claude Code shown)
+claude mcp add handoff -- handoff mcp
+```
+
+A flag means the file changed, so check the note. It does not mean the note is wrong. Known secret formats are removed when a note is written, but read notes before you commit them.
+
+---
+
 ## Project Structure
 
 ```text
 handoff/
-├── cmd/                        # CLI commands (ui, takeover, sessions, inspect, status, checkpoint, show, resume, skill)
+├── cmd/                        # CLI commands (ui, takeover, sessions, inspect, status, checkpoint, show, resume, skill, knowledge, mcp)
 ├── docs/assets/                # Proof-of-concept UI screenshots
 ├── skills/
 │   └── handoff/
@@ -156,6 +179,7 @@ handoff/
     ├── adapter/                # Agent-specific transcript parsers & resume launchers
     │   ├── antigravity/        # Google Antigravity IDE adapter
     │   └── claude/             # Anthropic Claude Code adapter
+    ├── knowledge/              # The .knowledge/ note store and its staleness checks
     ├── git/                    # Workspace & Git diff evidence collector
     ├── engine/                 # Checkpoint synthesis, Takeover Brief renderer & repo verifier
     └── webui/                  # Port 4044 local web dashboard & JSON API
@@ -163,4 +187,4 @@ handoff/
 
 ## License
 
-MIT
+[MIT](LICENSE)
