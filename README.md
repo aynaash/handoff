@@ -143,4 +143,8 @@ Run the tests with `go test ./...`.
 
 ## License
 
-[MIT](LICENSE)
+Handoff is free to use, at work too. Its source is here to read, change and share under the [Functional Source License](LICENSE.md) (FSL-1.1-MIT). The one thing you can't do is offer it to others in a commercial product or service that competes with Handoff or with what we build on it.
+
+Two years after each version comes out, that version becomes MIT.
+
+Versions 0.1.0 to 0.5.0 were released under MIT and stay that way.
