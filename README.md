@@ -1,189 +1,145 @@
-# Handoff (Agent Trace)
+# Handoff
 
-> **Your coding agent should be replaceable. Your engineering context shouldn't be.**
+**When an AI agent changes your code, Handoff keeps the reason next to the code and tells you when that reason may no longer be true.**
 
-**Handoff** is a provider-independent CLI, local web dashboard (`:4044`), and continuity layer for AI-assisted software engineering. It lets you transfer an unfinished coding session from an AI coding agent (**Antigravity IDE**, **Claude Code**, **Kiro**) to **another coding agent** OR **directly to yourself (human developer takeover)** without losing the thought process, file diffs, or verification history.
+In March an agent made payment retries reuse the same key, because customers were being charged twice. In July another agent opens the file, sees nothing about that, and changes it back. The first session is closed, and its reasons closed with it.
 
-![Handoff UI (:4044) — Proof of Concept](./docs/assets/handoff-ui-poc.jpg)
+Handoff stores reasons like that as notes in your repository. Agents read the notes on a file before they edit it. When the file changes, the note is flagged until someone checks it.
 
----
+It also lets you, or another agent, [take over an unfinished session](#take-over-an-unfinished-session).
 
-## Why Handoff?
+It is a single command line program. It runs on your machine and needs no account.
 
-When you are mid-feature and an AI coding agent hits a usage limit, starts looping, or finishes the boilerplate so you want to step in and write the core logic yourself, you shouldn't have to reverse-engineer what happened.
+## Install
 
-Handoff captures **observable engineering activity** alongside **verifiable evidence**:
-- **Objective & Intent**: Every developer prompt in sequence.
-- **Thought Process & Mental Model**: The step-by-step reasoning trail and model transitions (`Claude Sonnet`, `Claude Opus`, `Gemini`, etc.).
-- **Repository & File Evidence**: Exact files modified by the agent and live `git diff` state.
-- **Execution & Failure Evidence**: Terminal commands run, their exit codes, and error outputs.
-- **Human Takeover or Agent Resume**: Either print a scannable Developer Takeover Brief (and open the touched files straight in `nvim` / `$EDITOR`), or inject the verified checkpoint into another coding agent.
-
----
-
-## How It Works
-
-```text
-┌──────────────────────┐     1. Capture      ┌─────────────────────────┐
-│  Source Agent        │ ──────────────────► │  .handoff/              │
-│  (Antigravity, etc.) │                     │  ├── latest.md          │
-└──────────────────────┘                     │  ├── checkpoint.json    │
-                                             │  └── events.json        │
-                                             └────────────┬────────────┘
-                                                          │
-                       ┌──────────────────────────────────┴──────────────────────────────────┐
-                       ▼ 2a. Human Takeover (`handoff takeover -o`)                          ▼ 2b. Agent Resume (`handoff resume`)
-        ┌──────────────────────────────┐                                      ┌──────────────────────────────┐
-        │  Human Developer ($EDITOR)   │                                      │  Next Coding Agent           │
-        │  - Concise mental model      │                                      │  (Claude Code, Kiro, etc.)   │
-        │  - Failing command highlighted│                                     │  - Verifies repo & diffs     │
-        │  - Opens touched files in IDE│                                      │  - Continues unfinished work │
-        └──────────────────────────────┘                                      └──────────────────────────────┘
-```
-
----
-
-## Quickstart (Zero-Sudo / User-Space Install)
-
-`handoff` installs strictly in **user space (`~/.local/bin`)** with low permissions—no `sudo`, no root access, and no dotfile mutation. See [INSTALL.md](./INSTALL.md) for the full security and permission model.
-
-### Option A: One-Line Installer (CLI + Agent Skill)
+On macOS or Linux:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/aynaash/handoff/main/install.sh | sh
 ```
 
-### Option B: Install via `go install`
+This installs to `~/.local/bin` without `sudo`, and adds the Handoff skill for Claude Code and Antigravity.
+
+With Go 1.25 or later:
 
 ```bash
 GOBIN="$HOME/.local/bin" go install github.com/aynaash/handoff@latest
 handoff skill install
 ```
 
-### Option C: Install Agent Skill via `npx skills`
+Run `handoff update` to get the latest release. [INSTALL.md](./INSTALL.md) lists every file the installer writes.
+
+## Connect your agent
+
+`handoff mcp` serves the notes over the [Model Context Protocol](https://modelcontextprotocol.io). For Claude Code, run this in your repository:
 
 ```bash
-npx skills add aynaash/handoff
-```
-
-### Option D: Clone & Local Install
-
-```bash
-git clone https://github.com/aynaash/handoff.git
-cd handoff
-./install.sh
-```
-
-### Self-Update & Versioning
-
-Once installed, users never need to re-download manually or re-run curl scripts:
-
-```bash
-# Check and upgrade binary to the latest GitHub release + refresh agent skills
-handoff update
-
-# Check if a new version is available without installing
-handoff update --check
-
-# Check installed version
-handoff version
-```
-
----
-
-### 2. Local Web Dashboard on Port `4044` (`handoff ui`)
-
-Browse multiple concurrent sessions in the same working directory (or across all your projects), inspect the agent's thought process, expand file diffs, and copy takeover commands with one click:
-
-```bash
-# Launch the interactive web UI at http://localhost:4044
-handoff ui
-
-# Or jump directly to the UI for your latest Claude session
-handoff takeover --claude --ui
-```
-
----
-
-### 3. Human Developer Takeover (`handoff takeover`)
-
-When you want to step in and take over an unfinished AI session yourself from the terminal:
-
-```bash
-# View a concise takeover brief (~20 lines) for the current project
-handoff takeover
-
-# View the takeover brief for your most recent Claude session across any project
-handoff takeover --claude
-
-# Open all files modified by the agent directly in $EDITOR / Neovim
-handoff takeover --claude --open
-```
-
----
-
-### 4. Agent-to-Agent Handoff (`checkpoint` & `resume`)
-
-```bash
-# List recent coding sessions across all projects on your machine
-handoff sessions
-handoff sessions --claude
-
-# Deep-dive inspection of prompts, thought process, diffs, and failures
-handoff inspect --claude
-
-# Save a portable checkpoint (.handoff/latest.md, checkpoint.json, events.json)
-handoff checkpoint
-
-# Verify the repository and resume the session in Claude Code
-handoff resume --agent claude
-handoff resume --agent claude --dry-run
-```
-
----
-
-### 5. Notes next to the code (`knowledge` & `mcp`)
-
-Handoff can keep what agents and people learn about a codebase as markdown files in `.knowledge/`, committed with the code. A note can name the files it explains. When one of them changes, the note is flagged until someone confirms it is still true.
-
-```bash
-# What to know before working: goals, then every note in one line
-handoff knowledge context
-
-# The notes on a file, in full
-handoff knowledge context billing/charge.ts
-
-# Notes whose files changed since they were confirmed
-handoff knowledge list --stale
-handoff knowledge confirm <id>
-
-# Let coding agents read and write the notes over MCP (Claude Code shown)
 claude mcp add handoff -- handoff mcp
 ```
 
-A flag means the file changed, so check the note. It does not mean the note is wrong. Known secret formats are removed when a note is written, but read notes before you commit them.
+For any other agent that supports MCP, add a stdio server with the command `handoff` and the argument `mcp`.
 
+| Tool | What the agent uses it for |
+| --- | --- |
+| `knowledge_overview` | Start a session: goals, then every note in one line |
+| `notes_for` | Read the notes on a file before editing it |
+| `get_note` | Read one note in full |
+| `doubtful_notes` | After editing, find the notes whose files changed |
+| `confirm_notes` | Mark notes that are still true |
+| `write_notes` | Save what the next person could not work out from the code |
+
+The server tells agents when to use each tool. Whether they do is up to the agent: nothing blocks an edit if the notes were not read.
+
+## How a note works
+
+A note is a markdown file in `.knowledge/`, committed with your code:
+
+```markdown
+---
+id: retries-reuse-the-same-key
+kind: decision
+title: Retries reuse the same key
+summary: Every retry of a charge sends the same idempotency key, so a customer is charged once.
+anchors:
+    - path: billing/charge.ts
+      hash: 47cefe615565
+sources:
+    - date: "2026-12-18"
 ---
 
-## Project Structure
+A new key per attempt charged customers twice when Stripe timed out.
+```
+
+The hash records what `billing/charge.ts` looked like when the note was last confirmed. After someone edits that file:
+
+```console
+$ handoff knowledge context billing/charge.ts
+## Retries reuse the same key
+
+decision · retries-reuse-the-same-key
+Files: billing/charge.ts
+Changed since this was confirmed, check before relying on it: billing/charge.ts
+
+Every retry of a charge sends the same idempotency key, so a customer is charged once.
+
+A new key per attempt charged customers twice when Stripe timed out.
+```
+
+Read the note against the new code. If it is still true, confirm it. If not, rewrite it.
+
+A flag means the file changed. It does not mean the note is wrong, and any edit to the file sets it, even a harmless one.
+
+### Commands
+
+```bash
+handoff knowledge context             # goals, then every note in one line
+handoff knowledge context <path>      # the notes on a file or folder, in full
+handoff knowledge list --stale        # notes whose files changed
+handoff knowledge confirm <id>        # still true
+handoff knowledge add < notes.json    # create or update notes
+handoff knowledge move <id> next      # move a goal forward
+```
+
+A note is one of seven kinds: decision, convention, concept, business, pitfall, change or goal. `handoff knowledge add --help` explains each one and the JSON format.
+
+Common kinds of secret, such as API keys, tokens and email addresses, are removed when Handoff writes a note. That is a safety net, so still read notes before you commit them.
+
+## Take over an unfinished session
+
+When an agent hits a usage limit, starts looping, or you want to write the rest yourself, Handoff reads the session from your machine and shows what was asked, what the agent did, which files changed and which commands failed. It reads Claude Code and Antigravity sessions.
+
+![The Handoff web page: sessions on the left, and the last request, a failed command and the final output of one session on the right](./docs/assets/handoff-ui-poc.jpg)
+
+```bash
+# Continue it yourself
+handoff takeover                  # a short brief for this project
+handoff takeover --claude         # your latest Claude Code session in any project
+handoff takeover --claude --open  # and open the changed files in $EDITOR
+
+# Look closer
+handoff sessions                  # recent sessions in every project
+handoff inspect --claude          # prompts, steps, diffs and failures
+handoff ui                        # the same in a browser, at localhost:4044
+
+# Give it to another agent
+handoff checkpoint                # save the state to .handoff/
+handoff resume --agent claude     # check the repository, then continue in Claude Code
+```
+
+Add `--dry-run` to `resume` to see what would happen first.
+
+## Project layout
 
 ```text
-handoff/
-├── cmd/                        # CLI commands (ui, takeover, sessions, inspect, status, checkpoint, show, resume, skill, knowledge, mcp)
-├── docs/assets/                # Proof-of-concept UI screenshots
-├── skills/
-│   └── handoff/
-│       └── SKILL.md            # Publishable agent skill for Antigravity, Claude Code, and skills.sh
-└── internal/
-    ├── model/                  # Provider-independent domain types (Checkpoint, Event, ThoughtStep)
-    ├── adapter/                # Agent-specific transcript parsers & resume launchers
-    │   ├── antigravity/        # Google Antigravity IDE adapter
-    │   └── claude/             # Anthropic Claude Code adapter
-    ├── knowledge/              # The .knowledge/ note store and its staleness checks
-    ├── git/                    # Workspace & Git diff evidence collector
-    ├── engine/                 # Checkpoint synthesis, Takeover Brief renderer & repo verifier
-    └── webui/                  # Port 4044 local web dashboard & JSON API
+cmd/                    the commands
+internal/knowledge/     the note store and its checks
+internal/adapter/       reads Claude Code and Antigravity sessions
+internal/engine/        builds checkpoints and takeover briefs
+internal/git/           collects diffs and repository state
+internal/webui/         the page at localhost:4044
 ```
+
+Run the tests with `go test ./...`.
 
 ## License
 

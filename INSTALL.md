@@ -51,17 +51,7 @@ handoff skill install
 
 ---
 
-## Option 3: Install Agent Skill Only (`npx skills`)
-
-If you only want the agent skill instructions without the global script:
-
-```bash
-npx skills add aynaash/handoff
-```
-
----
-
-## Option 4: Build from Local Clone
+## Option 3: Build from Local Clone
 
 ```bash
 git clone https://github.com/aynaash/handoff.git
