@@ -252,7 +252,7 @@ func beforeStopping(s *knowledge.Store, entries []*knowledge.Entry, state hookSt
 	if b.Len() == 0 {
 		return "", nil
 	}
-	b.WriteString("\nRead each one against the code. If it is still true, call confirm_notes. " +
+	b.WriteString("\nSee what changed with note_changes and read each note against the code. If it is still true, call confirm_notes. " +
 		"If it is not, tell the user what changed and offer to rewrite it with write_notes.")
 	return fit(b.String(), "The rest is cut. Call doubtful_notes to see all of it."), nil
 }

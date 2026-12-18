@@ -38,7 +38,7 @@ const mcpInstructions = `This server holds the notes this repository keeps in .k
 
 - At the start of a session, call knowledge_overview to see what is done, what is next and what to know.
 - Before you edit a file, call notes_for with its path and follow what the notes say.
-- After editing, call doubtful_notes. For each note listed, read it against the code: confirm_notes if it is still true, or rewrite it with write_notes.
+- After editing, call doubtful_notes. For each note listed, see what changed with note_changes and read the note against the code: confirm_notes if it is still true, or rewrite it with write_notes.
 - Before the session ends, save what the next person could not work out from the code with write_notes. Ask the user before saving anything they have not seen.
 
 Never put secrets or customer data in a note. Goals are ideas or plans: do not start an idea goal unless the user asks.`
@@ -158,6 +158,25 @@ func newMCPServer(s *knowledge.Store) *mcp.Server {
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
+		Name:        "note_changes",
+		Title:       "What changed under a note",
+		Description: "How a note's files changed since it was last confirmed, as a diff. Use it to decide whether a doubtful note is still true.",
+		Annotations: readOnly,
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in getNoteInput) (*mcp.CallToolResult, any, error) {
+		e, err := s.Get(in.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		changes, err := s.Changes(e)
+		if err != nil {
+			return nil, nil, err
+		}
+		var b strings.Builder
+		printChanges(&b, e, changes)
+		return text(cutLongText(b.String())), nil, nil
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
 		Name:        "confirm_notes",
 		Title:       "Confirm notes",
 		Description: "Record that notes are still true for their files as they are now, which clears the doubt. Only call after reading each note against the current code.",
@@ -230,6 +249,16 @@ func clientName(req *mcp.CallToolRequest) string {
 		return p.ClientInfo.Name
 	}
 	return ""
+}
+
+// cutLongText keeps a huge diff from filling the agent's conversation.
+func cutLongText(s string) string {
+	const limit = 30_000
+	if len(s) <= limit {
+		return s
+	}
+	cut := s[:limit]
+	return cut[:strings.LastIndexByte(cut, '\n')+1] + "\nThe rest is cut. Read the files to see all of it."
 }
 
 func text(s string) *mcp.CallToolResult {

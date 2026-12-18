@@ -73,7 +73,7 @@ func TestMCPToolsAreListedWithInstructions(t *testing.T) {
 	for _, tool := range res.Tools {
 		names = append(names, tool.Name)
 	}
-	want := "confirm_notes doubtful_notes get_note knowledge_overview notes_for write_notes"
+	want := "confirm_notes doubtful_notes get_note knowledge_overview note_changes notes_for write_notes"
 	if got := strings.Join(sortedCopy(names), " "); got != want {
 		t.Fatalf("tools = %s, want %s", got, want)
 	}

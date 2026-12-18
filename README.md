@@ -65,6 +65,7 @@ claude mcp add handoff -- handoff mcp
 | `notes_for` | Read the notes on a file before editing it |
 | `get_note` | Read one note in full |
 | `doubtful_notes` | After editing, find the notes whose files changed |
+| `note_changes` | See how a note's files changed since it was confirmed |
 | `confirm_notes` | Mark notes that are still true |
 | `write_notes` | Save what the next person could not work out from the code |
 
@@ -115,10 +116,16 @@ A flag means the file changed. It does not mean the note is wrong, and any edit 
 handoff knowledge context             # goals, then every note in one line
 handoff knowledge context <path>      # the notes on a file or folder, in full
 handoff knowledge list --stale        # notes whose files changed
+handoff knowledge diff <id>           # how a note's files changed since it was confirmed
+handoff knowledge check --base main   # the notes this branch puts in doubt
 handoff knowledge confirm <id>        # still true
 handoff knowledge add < notes.json    # create or update notes
 handoff knowledge move <id> next      # move a goal forward
 ```
+
+`context`, `diff` and `check` take `--json` for other programs.
+
+A note keeps a hash of each file, not a copy, so `diff` looks through git for the version that matches. If that version was never committed, it compares with the commit that saved the note and says so.
 
 A note is one of seven kinds: decision, convention, concept, business, pitfall, change or goal. `handoff knowledge add --help` explains each one and the JSON format.
 

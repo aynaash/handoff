@@ -301,7 +301,11 @@ func (s *Store) hash(rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return contentHash(data), nil
+}
+
+func contentHash(data []byte) string {
 	// Ignore line-ending differences between checkouts
 	sum := sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))
-	return hex.EncodeToString(sum[:6]), nil
+	return hex.EncodeToString(sum[:6])
 }

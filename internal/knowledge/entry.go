@@ -51,6 +51,20 @@ type Anchor struct {
 	Hash string `yaml:"hash" json:"hash,omitempty"`
 }
 
+var looksLikeNumber = regexp.MustCompile(`^[0-9]+(e[0-9]+)?$`)
+
+// MarshalYAML quotes a hash such as 01082e914453, which other YAML readers take for a number.
+func (a Anchor) MarshalYAML() (any, error) {
+	hash := yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: a.Hash}
+	if looksLikeNumber.MatchString(a.Hash) {
+		hash.Style = yaml.DoubleQuotedStyle
+	}
+	return struct {
+		Path string    `yaml:"path"`
+		Hash yaml.Node `yaml:"hash"`
+	}{a.Path, hash}, nil
+}
+
 // Source records one session that created or updated the entry.
 type Source struct {
 	Agent   string `yaml:"agent,omitempty"`

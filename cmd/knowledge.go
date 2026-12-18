@@ -14,6 +14,8 @@ import (
 var (
 	flagKnowledgeSession string
 	flagKnowledgeStale   bool
+	flagKnowledgeJSON    bool
+	flagKnowledgeBase    string
 )
 
 var knowledgeCmd = &cobra.Command{
@@ -31,6 +33,9 @@ var knowledgeContextCmd = &cobra.Command{
 			return err
 		}
 		if len(args) == 0 {
+			if flagKnowledgeJSON {
+				return printJSON(os.Stdout, notesJSON(s, entries, false))
+			}
 			printOverview(os.Stdout, s, entries)
 			return nil
 		}
@@ -41,6 +46,9 @@ var knowledgeContextCmd = &cobra.Command{
 		}
 		if entries, err = s.For(entries, args); err != nil {
 			return err
+		}
+		if flagKnowledgeJSON {
+			return printJSON(os.Stdout, notesJSON(s, entries, true))
 		}
 		if len(entries) == 0 {
 			fmt.Println("No knowledge recorded for these paths.")
@@ -275,6 +283,10 @@ func knowledgeAddHelp() string {
 func init() {
 	knowledgeAddCmd.Flags().StringVarP(&flagKnowledgeSession, "session", "s", "", "Session ID the knowledge came from")
 	knowledgeListCmd.Flags().BoolVar(&flagKnowledgeStale, "stale", false, "Only entries whose files changed since they were confirmed")
-	knowledgeCmd.AddCommand(knowledgeContextCmd, knowledgeListCmd, knowledgeShowCmd, knowledgeAddCmd, knowledgeMoveCmd, knowledgeConfirmCmd)
+	for _, c := range []*cobra.Command{knowledgeContextCmd, knowledgeDiffCmd, knowledgeCheckCmd} {
+		c.Flags().BoolVar(&flagKnowledgeJSON, "json", false, "Print JSON for other programs to read")
+	}
+	knowledgeCheckCmd.Flags().StringVar(&flagKnowledgeBase, "base", "main", "The branch or commit this work started from")
+	knowledgeCmd.AddCommand(knowledgeDiffCmd, knowledgeCheckCmd, knowledgeContextCmd, knowledgeListCmd, knowledgeShowCmd, knowledgeAddCmd, knowledgeMoveCmd, knowledgeConfirmCmd)
 	rootCmd.AddCommand(knowledgeCmd)
 }
