@@ -31,13 +31,33 @@ Run `handoff update` to get the latest release. [INSTALL.md](./INSTALL.md) lists
 
 ## Connect your agent
 
-`handoff mcp` serves the notes over the [Model Context Protocol](https://modelcontextprotocol.io). For Claude Code, run this in your repository:
+### Claude Code
+
+Install the plugin from inside Claude Code. It needs Handoff 0.6.0 or later:
+
+```
+/plugin install handoff --marketplace aynaash/handoff
+```
+
+In a repository that has a `.knowledge/` folder, the plugin does three things:
+
+- **When a session starts,** Claude gets the goals and one line per note.
+- **When Claude reads a file,** it gets that file's notes in full, before it edits anything.
+- **When Claude finishes,** if its changes put a note in doubt, it is asked to check that note against the new code. It confirms the note or offers you a rewrite.
+
+Claude is also asked to propose new notes when it learns something the code does not show. It is told to save them only if you agree.
+
+In other repositories the plugin does nothing. To start, ask Claude to write the first note.
+
+We gave Claude Haiku a task that would have brought back the double charge in the example above. Without the plugin it made the change in all three runs and mentioned the risk afterwards. With the plugin it stopped in all three, cited the note and asked first. That is one small test on one example, not a benchmark.
+
+### Other agents
+
+`handoff mcp` serves the notes over the [Model Context Protocol](https://modelcontextprotocol.io). Add a stdio server with the command `handoff` and the argument `mcp`. To use it in Claude Code without the plugin:
 
 ```bash
 claude mcp add handoff -- handoff mcp
 ```
-
-For any other agent that supports MCP, add a stdio server with the command `handoff` and the argument `mcp`.
 
 | Tool | What the agent uses it for |
 | --- | --- |
@@ -48,7 +68,7 @@ For any other agent that supports MCP, add a stdio server with the command `hand
 | `confirm_notes` | Mark notes that are still true |
 | `write_notes` | Save what the next person could not work out from the code |
 
-The server tells agents when to use each tool. Whether they do is up to the agent: nothing blocks an edit if the notes were not read.
+The server tells agents when to use each tool, but whether they do is up to the agent. The plugin hands over the notes without being asked. Neither one blocks an edit, and the plugin can miss a file that is read in an unusual way, such as through a script.
 
 ## How a note works
 
@@ -137,6 +157,7 @@ internal/adapter/       reads Claude Code and Antigravity sessions
 internal/engine/        builds checkpoints and takeover briefs
 internal/git/           collects diffs and repository state
 internal/webui/         the page at localhost:4044
+plugins/handoff/        the Claude Code plugin
 ```
 
 Run the tests with `go test ./...`.

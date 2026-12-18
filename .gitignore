@@ -1,5 +1,5 @@
 # Binaries
-handoff
+/handoff
 *.exe
 *.dll
 *.so

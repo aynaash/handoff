@@ -1,0 +1,9 @@
+{
+  "name": "handoff",
+  "version": "0.6.0",
+  "description": "Shows Claude your repository's notes on a file when it reads it, and asks about notes its edits put in doubt",
+  "author": { "name": "Yussuf Hersi" },
+  "homepage": "https://www.knowledgehandoff.com",
+  "repository": "https://github.com/aynaash/handoff",
+  "license": "MIT"
+}

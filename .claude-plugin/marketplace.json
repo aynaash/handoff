@@ -1,0 +1,12 @@
+{
+  "name": "knowledge-handoff",
+  "owner": { "name": "Yussuf Hersi" },
+  "description": "Notes next to the code, for agents and people",
+  "plugins": [
+    {
+      "name": "handoff",
+      "source": "./plugins/handoff",
+      "description": "Shows Claude your repository's notes on a file when it reads it, and asks about notes its edits put in doubt"
+    }
+  ]
+}
