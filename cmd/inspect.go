@@ -23,12 +23,8 @@ var sessionsCmd = &cobra.Command{
 	Use:   "sessions",
 	Short: "List recent coding sessions across all projects on this machine",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		adp, err := resolveAdapter()
-		if err != nil {
-			return err
-		}
 		// Pass empty workspacePath to discover across all projects
-		sessions, err := adp.DiscoverSessions("")
+		sessions, err := discoverSessions("")
 		if err != nil {
 			return err
 		}
@@ -55,20 +51,16 @@ var inspectCmd = &cobra.Command{
 	Use:   "inspect",
 	Short: "Inspect the thought process, changed files, and unfinished state of the latest session",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		adp, err := resolveAdapter()
-		if err != nil {
-			return err
-		}
-
 		ws := ""
 		if cmd.Flags().Changed("dir") {
+			var err error
 			ws, err = resolveWorkspace()
 			if err != nil {
 				return err
 			}
 		}
 
-		sessions, err := adp.DiscoverSessions(ws)
+		sessions, err := discoverSessions(ws)
 		if err != nil {
 			return err
 		}
@@ -101,7 +93,7 @@ var inspectCmd = &cobra.Command{
 			}
 		}
 
-		events, artifacts, err := adp.CollectEvents(*target)
+		events, artifacts, err := collectEvents(*target)
 		if err != nil {
 			return err
 		}

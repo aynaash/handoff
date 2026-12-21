@@ -64,8 +64,15 @@ func EncodeWorkspaceSlug(absWorkspace string) string {
 	return nonAlphanumeric.ReplaceAllString(filepath.Clean(absWorkspace), "-")
 }
 
+// maxRecentSessions limits how many transcripts are read when looking across all projects.
+const maxRecentSessions = 100
+
 // DiscoverSessions locates Claude Code JSONL transcripts for the workspace.
+// If workspacePath is empty, it returns recent sessions across all projects.
 func (a *Adapter) DiscoverSessions(workspacePath string) ([]model.SessionMeta, error) {
+	if workspacePath == "" {
+		return a.discoverAllProjects()
+	}
 	absPath, err := filepath.Abs(workspacePath)
 	if err != nil {
 		return nil, fmt.Errorf("resolve workspace path: %w", err)
@@ -112,6 +119,84 @@ func (a *Adapter) DiscoverSessions(workspacePath string) ([]model.SessionMeta, e
 		return sessions[i].UpdatedAt.After(sessions[j].UpdatedAt)
 	})
 	return sessions, nil
+}
+
+// discoverAllProjects returns the newest sessions of every project. It sorts by file time
+// before opening anything, because transcripts can add up to gigabytes.
+func (a *Adapter) discoverAllProjects() ([]model.SessionMeta, error) {
+	root := filepath.Join(a.DataDir, "projects")
+	projects, err := os.ReadDir(root)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read claude projects dir (%s): %w", root, err)
+	}
+
+	var found []model.SessionMeta
+	for _, project := range projects {
+		if !project.IsDir() {
+			continue
+		}
+		dir := filepath.Join(root, project.Name())
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			continue // one unreadable project shouldn't hide the others
+		}
+		for _, file := range files {
+			if file.IsDir() || !strings.HasSuffix(file.Name(), ".jsonl") {
+				continue
+			}
+			info, err := file.Info()
+			if err != nil {
+				continue
+			}
+			found = append(found, model.SessionMeta{
+				ID:            strings.TrimSuffix(file.Name(), ".jsonl"),
+				Provider:      a.Name(),
+				Status:        "RECORDED",
+				UpdatedAt:     info.ModTime(),
+				TranscriptDir: dir,
+			})
+		}
+	}
+	sort.Slice(found, func(i, j int) bool {
+		return found[i].UpdatedAt.After(found[j].UpdatedAt)
+	})
+
+	var sessions []model.SessionMeta
+	for _, s := range found {
+		if len(sessions) == maxRecentSessions {
+			break
+		}
+		path := filepath.Join(s.TranscriptDir, s.ID+".jsonl")
+		// The folder's name can't be turned back into a path, so the transcript has to say it
+		if s.WorkspacePath = transcriptCwd(path); s.WorkspacePath == "" {
+			continue
+		}
+		s.Title, s.StepCount = summarizeClaudeTranscript(path, s.ID)
+		sessions = append(sessions, s)
+	}
+	return sessions, nil
+}
+
+// transcriptCwd returns the folder a session started in, or "" if its transcript doesn't say.
+func transcriptCwd(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 0, 64*1024), 10*1024*1024)
+	for scanner.Scan() {
+		var line claudeLine
+		if err := json.Unmarshal(scanner.Bytes(), &line); err == nil && line.Cwd != "" {
+			return line.Cwd
+		}
+	}
+	return ""
 }
 
 type claudeLine struct {

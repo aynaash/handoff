@@ -16,29 +16,25 @@ var statusCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		adp, err := resolveAdapter()
+
+		sessions, err := discoverSessions(ws)
 		if err != nil {
 			return err
 		}
-
-		sessions, err := adp.DiscoverSessions(ws)
-		if err != nil {
-			return fmt.Errorf("discover %s sessions: %w", adp.Name(), err)
-		}
 		if len(sessions) == 0 {
-			fmt.Printf("No %s sessions found for workspace: %s\n", adp.Name(), ws)
+			fmt.Printf("No sessions found for workspace: %s\n", ws)
 			return nil
 		}
 
 		latest := sessions[0]
-		events, artifacts, err := adp.CollectEvents(latest)
+		events, artifacts, err := collectEvents(latest)
 		if err != nil {
 			return fmt.Errorf("collect events for session %s: %w", latest.ID, err)
 		}
 
 		cp := engine.BuildCheckpoint(latest, events, artifacts)
 
-		fmt.Printf("Agent Provider : %s\n", adp.Name())
+		fmt.Printf("Agent Provider : %s\n", latest.Provider)
 		fmt.Printf("Workspace      : %s\n", ws)
 		fmt.Printf("Latest Session : %s\n", latest.ID)
 		fmt.Printf("Title          : %s\n", latest.Title)

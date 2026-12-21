@@ -201,6 +201,10 @@ func matchesWorkspaceURI(rawURIs, absWorkspace, targetURI string) bool {
 func (a *Adapter) discoverFromBrainDirs(absWorkspace string) ([]model.SessionMeta, error) {
 	brainRoot := filepath.Join(a.DataDir, "brain")
 	entries, err := os.ReadDir(brainRoot)
+	if os.IsNotExist(err) {
+		// Antigravity isn't installed here, or has no sessions yet
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("read antigravity brain directory (%s): %w", brainRoot, err)
 	}

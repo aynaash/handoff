@@ -19,17 +19,13 @@ var checkpointCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		adp, err := resolveAdapter()
+
+		sessions, err := discoverSessions(ws)
 		if err != nil {
 			return err
 		}
-
-		sessions, err := adp.DiscoverSessions(ws)
-		if err != nil {
-			return fmt.Errorf("discover %s sessions: %w", adp.Name(), err)
-		}
 		if len(sessions) == 0 {
-			return fmt.Errorf("no %s sessions found for workspace %s", adp.Name(), ws)
+			return fmt.Errorf("no sessions found for workspace %s", ws)
 		}
 
 		var target model.SessionMeta
@@ -49,7 +45,7 @@ var checkpointCmd = &cobra.Command{
 			target = sessions[0]
 		}
 
-		events, artifacts, err := adp.CollectEvents(target)
+		events, artifacts, err := collectEvents(target)
 		if err != nil {
 			return fmt.Errorf("collect session events: %w", err)
 		}

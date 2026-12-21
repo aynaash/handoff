@@ -25,13 +25,9 @@ var takeoverCmd = &cobra.Command{
 	Use:   "takeover",
 	Short: "Human developer takeover: view a compact summary card, open modified files in your editor (-o), or launch the :4044 UI (-u)",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		adp, err := resolveAdapter()
-		if err != nil {
-			return err
-		}
-
 		ws := ""
 		if cmd.Flags().Changed("dir") {
+			var err error
 			ws, err = resolveWorkspace()
 			if err != nil {
 				return err
@@ -40,10 +36,10 @@ var takeoverCmd = &cobra.Command{
 			ws, _ = resolveWorkspace()
 		}
 
-		sessions, err := adp.DiscoverSessions(ws)
+		sessions, err := discoverSessions(ws)
 		if err != nil || len(sessions) == 0 {
 			// Fall back to global discovery if current dir has no sessions
-			sessions, err = adp.DiscoverSessions("")
+			sessions, err = discoverSessions("")
 			if err != nil {
 				return err
 			}
@@ -78,7 +74,7 @@ var takeoverCmd = &cobra.Command{
 			}
 		}
 
-		events, artifacts, err := adp.CollectEvents(*target)
+		events, artifacts, err := collectEvents(*target)
 		if err != nil {
 			return err
 		}
